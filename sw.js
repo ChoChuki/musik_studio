@@ -1,7 +1,7 @@
 'use strict';
 const scope = self.registration.scope;
 const prefix = 'musik-suite:' + scope + ':';
-const cacheName = prefix + '1.0.0-0bdddd44da8f';
+const cacheName = prefix + '1.0.0-title-fix-2';
 const files = [
   "ear/answer-timer.js",
   "ear/ap-focus-model.js",
@@ -44,7 +44,13 @@ const files = [
 const resources = new Set(files.map(path => new URL(path,scope).href));
 const entry = new URL('index.html',scope).href;
 self.addEventListener('install',event => {
-  event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll([...resources].map(url=>new Request(url,{cache:'reload'})))));
+  // Activate the completed visual update even if an existing tab is still open.
+  // Do not reload an active training session; the next navigation uses the new cache.
+  event.waitUntil((async()=>{
+    const cache=await caches.open(cacheName);
+    await cache.addAll([...resources].map(url=>new Request(url,{cache:'reload'})));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{

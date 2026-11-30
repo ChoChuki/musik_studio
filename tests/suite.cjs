@@ -72,14 +72,15 @@ test('shared clock excludes waiting and background, clips at deadlines, splits a
 
 test('offline navigation and both instrument banks survive loss of network at a subdirectory URL',async()=>{
   const scope='https://example.test/musik/', hooks={}, content=new Map();
+  let activated=false;
   const cache={async addAll(requests){for(const req of requests){
     const rel=new URL(req.url).pathname.slice('/musik/'.length);
     content.set(req.url,fs.readFileSync(path.join(root,rel)));
   }},async match(key){return content.get(String(key));}};
-  const ctx={self:{registration:{scope},location:new URL(scope),clients:{claim(){}},addEventListener:(k,fn)=>hooks[k]=fn},
+  const ctx={self:{registration:{scope},location:new URL(scope),clients:{claim(){}},skipWaiting(){assert.ok(content.has(scope+'shared/suite.css'));activated=true;},addEventListener:(k,fn)=>hooks[k]=fn},
     caches:{open:async()=>cache,keys:async()=>[]},Request,URL,fetch:()=>{throw Error('test network is offline');}};
   vm.runInNewContext(source('sw.js'),ctx);
-  let installed;hooks.install({waitUntil:p=>installed=p});await installed;
+  let installed;hooks.install({waitUntil:p=>installed=p});await installed;assert.ok(activated,'updated worker must activate after precaching');
   for(const file of ['','index.html?app=ear','shared/instruments.js','ear/app.js','rhythm/app.js','notes/app.js','metronome/app.js','shared/vendor/0000_JCLive_sf2_file.js','shared/vendor/0400_JCLive_sf2_file.js']){
     let response;hooks.fetch({request:{url:scope+file,mode:file===''||file.startsWith('index')?'navigate':'cors',method:'GET'},respondWith:p=>response=p});
     assert.ok((await response)?.length,file);
