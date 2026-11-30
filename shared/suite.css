@@ -14,7 +14,15 @@ body{margin:0}
 .musik-times{margin-left:auto;display:flex;gap:20px;align-items:center}.musik-times>span{display:grid;gap:4px}.musik-times b{font:650 16px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#213e34}
 #dailyGoalNotice,#musik-error{position:relative;z-index:2;max-width:760px;margin:8px auto;padding:9px 12px;color:#1d3a31;background:#e0eee1;border:1px solid #b9d2bb;border-radius:8px;font:500 14px/1.5 system-ui,sans-serif}
 #dailyGoalNotice{display:flex;align-items:center;justify-content:space-between;gap:12px}#dailyGoalNotice button{font:inherit;color:inherit;min-height:32px;border:1px solid #8ea597;background:white;border-radius:6px;padding:4px 10px}.musik-inner label:focus-within>span{color:#203c34}
-body[data-app=ear] .header-top{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+/* The suite moved the language picker into the navigation bar. Keep equal side
+   columns so the title is centered on the whole Ear Trainer, not the remaining space. */
+body[data-app=ear] .header-top{grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)}
+body[data-app=ear] #appTitle{grid-column:2;min-width:0;overflow-wrap:anywhere}
+/* On narrow screens give the localized title and instrument picker their own rows. */
+@media(max-width:480px){
+ body[data-app=ear] .header-top{grid-template-columns:minmax(0,1fr)}
+ body[data-app=ear] #appTitle{grid-column:1;grid-row:1}
+}
 body[data-app=ear] .app-shell.training-round{min-height:calc(100svh - var(--musik-nav-height))}
 body[data-app=ear] .training-round .keyboard.piano-board{--piano-row-height:clamp(48px,calc((100svh - var(--musik-nav-height) - 175px)/7),86px)}
 body[data-app=ear] .training-round .controls{top:var(--musik-nav-height)}
