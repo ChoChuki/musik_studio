@@ -18,7 +18,7 @@
     metronome:['metronome/rhythm','metronome/audio','metronome/i18n','metronome/display','metronome/app'],
     ear:['shared/vendor/WebAudioFontPlayer','shared/instruments','ear/training-core','ear/answer-timer','ear/ap-science','ear/ap-focus-model','ear/relative-course','ear/unified-model','ear/unified-copy','ear/app'],
     rhythm:['rhythm/i18n','rhythm/app'],
-    notes:['shared/vendor/WebAudioFontPlayer','shared/instruments','notes/music-core','notes/symbol-paths','notes/i18n','notes/audio','notes/app']
+    notes:['shared/vendor/WebAudioFontPlayer','shared/instruments','ear/answer-timer','notes/music-core','notes/symbol-paths','notes/i18n','notes/audio','notes/app']
   };
   function read(key, fallback = null) {
     try { const raw = localStorage.getItem(key); return raw === null ? fallback : JSON.parse(raw); }

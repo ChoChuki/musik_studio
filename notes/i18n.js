@@ -220,6 +220,20 @@ DICT.nl = {
   "soundOffTip": "Geluid uit. Lees de noot in stilte.",
   "acousticSample": "Instrumentensample"
 };
+// Match Ear Trainer's answer-window terminology in all suite languages.
+const PRACTICE_COPY={
+ 'zh-CN':['开始练习','结束','作答时间（秒）','留空或输入 0 表示不限时。','时间到','设置练习参数，然后开始练习。'],
+ 'zh-TW':['開始練習','結束','作答時間（秒）','留空或輸入 0 表示不限時。','時間到','設定練習參數，然後開始練習。'],
+ en:['Start practice','Stop','Answer time (seconds)','Leave blank or enter 0 for no time limit.','Time up','Choose your settings, then start practice.'],
+ de:['Übung starten','Stopp','Antwortzeit (Sek.)','Leer lassen oder 0 eingeben: kein Zeitlimit.','Zeit abgelaufen','Wähle deine Einstellungen und starte die Übung.'],
+ nl:['Start de oefening','Stop','Antwoordtijd (seconden)','Laat leeg of voer 0 in voor onbeperkte tijd.','Tijd om','Kies je instellingen en start de oefening.'],
+ fr:['Commencer','Arrêter','Temps de réponse (secondes)','Laissez vide ou saisissez 0 pour un temps illimité.','Temps écoulé','Choisissez vos réglages, puis commencez.'],
+ it:['Inizia pratica','Termina','Tempo di risposta (s)','Lascia vuoto o inserisci 0 per non avere limiti di tempo.','Tempo scaduto','Scegli le impostazioni, poi inizia la pratica.'],
+ ja:['練習開始','終了','回答時間（秒）','空欄または 0 で時間制限なし。','時間切れ','練習の設定を選んでから開始してください。'],
+ el:['Έναρξη','Διακοπή','Χρόνος απάντησης (δ)','Αφήστε κενό ή εισαγάγετε 0 για απεριόριστο χρόνο.','Τέλος χρόνου','Επιλέξτε τις ρυθμίσεις σας και ξεκινήστε την εξάσκηση.']
+};
+for(const [locale,values] of Object.entries(PRACTICE_COPY))
+ ['startPractice','stopPractice','answerTime','timeHint','timeout','readyPrompt'].forEach((key,i)=>DICT[locale][key]=values[i]);
 const LANGUAGES=Object.keys(DICT);
 const SOLFEGE={C:0,D:1,E:2,F:3,G:4,A:5,B:6};
 const SOLFEGE_NAMES={

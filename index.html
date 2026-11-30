@@ -259,15 +259,25 @@
     </header>
     <main class="main-grid">
       <section class="practice-column" aria-labelledby="question-title">
-        <div class="section-title-row"><div><div class="section-kicker" data-i18n="practiceKicker">识谱练习</div><h2 id="question-title" data-i18n="questionTitle">读出这个音符</h2></div><div class="counter-badge" id="question-counter">第 01 题</div></div>
+        <div class="section-title-row"><div><div class="section-kicker" data-i18n="practiceKicker">识谱练习</div><h2 id="question-title" data-i18n="questionTitle">读出这个音符</h2></div><div class="note-session-tools"><div class="counter-badge" id="question-counter" hidden></div><button type="button" id="note-stop" class="small-action" data-i18n="stopPractice" hidden>结束</button></div></div>
+        <div id="note-setup" class="side-panel note-setup">
+          <p data-i18n="readyPrompt">设置练习参数，然后开始练习。</p>
+          <label class="note-time-setting"><span data-i18n="answerTime">作答时间（秒）</span><input id="note-answer-limit" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="∞" aria-label="Answer time (seconds)"></label>
+          <p class="note-time-hint" data-i18n="timeHint">留空或输入 0 表示不限时。</p>
+          <button type="button" id="note-start" class="primary-action" data-i18n="startPractice">开始练习</button>
+        </div>
+        <div id="note-question-area" hidden>
         <div class="sheet-card">
           <div class="sheet-topline"><span id="clef-label">高音谱号</span><span id="key-hint">无调号</span></div>
           <div class="score-space" id="score-space"><svg id="score" viewBox="0 0 760 330" role="img" aria-label="五线谱音符识别题"></svg></div>
           <div class="sheet-bottomline"><span data-i18n="scoreTip">观察谱号、调号与音符位置</span><span data-i18n="quarterNote">● 四分音符</span></div>
         </div>
+        <div id="note-answer-timer" class="note-answer-timer" aria-hidden="true" hidden><span></span></div>
+          <button type="button" id="reveal" class="primary-action"><span class="action-icon">◎</span> <span id="reveal-label">显示答案并播放</span> <span class="action-kbd">SPACE</span></button>
         <div class="answer-card" id="answer-card" aria-live="polite">
           <div id="answer-placeholder" class="answer-placeholder"><span class="placeholder-symbol">?</span><span data-i18n="answerPrompt">先在心中说出 A–G 音名，再揭晓答案。</span></div>
           <div id="answer-content" class="answer-content" hidden>
+            <p id="note-timeout" class="note-timeout" role="status" data-i18n="timeout" hidden>时间到</p>
             <div class="answer-top"><div><div class="answer-overline" data-i18n="answerOverline">音名 · ANSWER</div><div class="answer-main" id="answer-name">F♯4</div></div><div class="answer-letter" id="answer-letter">音级 F</div></div>
             <div class="localized-note" id="localized-note" hidden></div>
             <p class="answer-explain" id="answer-explain"></p>
@@ -275,7 +285,6 @@
           </div>
         </div>
         <div class="action-area">
-          <button type="button" id="reveal" class="primary-action"><span class="action-icon">◎</span> <span id="reveal-label">显示答案并播放</span> <span class="action-kbd">SPACE</span></button>
           <div id="judgment" class="judgment" hidden>
             <div class="judgment-title"><span data-i18n="judgmentTitle">刚才想对了吗？</span><span data-i18n="judgmentHelp">自己判断，不强制输入答案</span></div>
             <div class="judgment-buttons"><button type="button" id="correct" class="mark-button correct"><span>✓</span> <span data-i18n="correct">想对了</span> <kbd>1</kbd></button><button type="button" id="wrong" class="mark-button wrong"><span>×</span> <span data-i18n="wrong">没想起来</span> <kbd>2</kbd></button></div>
@@ -283,9 +292,10 @@
           <button type="button" id="next" class="next-action" hidden><span data-i18n="next">下一题</span> <span aria-hidden="true">→</span> <kbd>ENTER</kbd></button>
         </div>
         <p class="below-help"><span id="silent-tip">音符先静默呈现；只有揭晓后才播放声音。</span><span class="desktop-tip" data-i18n="shortcuts"> 快捷键：空格揭晓 · 1 对 · 2 错 · Enter 下一题 · P 重播</span></p>
+        </div>
       </section>
       <aside class="sidebar" id="sidebar" aria-label="练习设置与统计">
-        <section class="side-panel settings-panel"><div class="panel-heading"><div><span class="section-kicker" data-i18n="settingsKicker">练习控制</span><h3 data-i18n="settingsTitle">练习设置</h3></div><span class="decorative-star" aria-hidden="true">✳</span></div>
+        <section class="side-panel settings-panel" id="note-settings"><div class="panel-heading"><div><span class="section-kicker" data-i18n="settingsKicker">练习控制</span><h3 data-i18n="settingsTitle">练习设置</h3></div><span class="decorative-star" aria-hidden="true">✳</span></div>
           <fieldset class="field"><legend><strong data-i18n="clefSetting">谱号</strong> </legend><div class="segmented three" data-setting="clef"><button type="button" data-value="both" data-i18n="both" aria-pressed="true">混合</button><button type="button" data-value="treble"><span data-i18n="trebleShort">高音</span> 𝄞</button><button type="button" data-value="bass"><span data-i18n="bassShort">低音</span> 𝄢</button></div></fieldset>
           <fieldset class="field"><legend><strong data-i18n="keySetting">调号范围</strong> </legend><div class="segmented four" data-setting="keys"><button type="button" data-value="none" data-i18n="none">无</button><button type="button" data-value="two">0–2</button><button type="button" data-value="four">0–4</button><button type="button" data-value="all">0–7</button></div></fieldset>
           <fieldset class="field"><legend><strong data-i18n="rangeSetting">音域</strong></legend><div class="segmented two" data-setting="range"><button type="button" data-value="basic" data-i18n="basic">常用音域</button><button type="button" data-value="wide" data-i18n="wide">扩展加线</button></div></fieldset>

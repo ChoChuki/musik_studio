@@ -4,22 +4,59 @@ const $=id=>document.getElementById(id);
 const NS='http://www.w3.org/2000/svg';
 // Keep v1 storage keys to preserve the existing collection of practice records.
 const SETTINGS_KEY='note-studio-settings-v1',HISTORY_KEY='note-studio-history-v1',VIEW_KEY='musik-suite-note-view-v1';
-const defaults={clef:'both',keys:'two',range:'basic',instrument:'piano',accidentals:false,soundEnabled:true};
+const defaults={clef:'both',keys:'two',range:'basic',instrument:'piano',accidentals:false,soundEnabled:true,answerLimit:AnswerTimer.DEFAULT_MS};
 function loadJSON(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch(e){return fallback;}}
 let settings={...defaults,...loadJSON(SETTINGS_KEY,{})};
+settings.answerLimit=AnswerTimer.normalize(settings.answerLimit);
 let history=loadJSON(HISTORY_KEY,[]);
 if(!Array.isArray(history))history=[];
 let language=Musik.language;
-let round={correct:0,answered:0},question,questionId,ordinal=0,revealed=false,judged=false,grade=null,reading=false;
+const savedView=Musik.read(VIEW_KEY);
+let round=Number.isInteger(savedView?.round?.answered)&&Number.isInteger(savedView?.round?.correct)?savedView.round:{correct:0,answered:0};
+let question=null,questionId,ordinal=0,revealed=false,judged=false,grade=null,active=false,reading=false;
+const answerClock=AnswerTimer.createClock($('note-answer-timer'));
 function rememberQuestion(){
- if(question) Musik.write(VIEW_KEY,{question:{clef:question.clef,step:question.step,keySig:question.keySig,accidental:question.accidental},
-  id:questionId,ordinal,round,revealed,grade});
+ // Retain completed round statistics, but never restore an active answer window on load.
+ Musik.write(VIEW_KEY,{round,ordinal});
 }
-function updateReading(){
- const shouldRead=!!question&&!revealed&&!document.hidden&&document.hasFocus();
- if(shouldRead===reading)return;
- reading=shouldRead;
- if(reading)TrainingTracker.beginPractice();else TrainingTracker.pause();
+function stopReading(){
+ answerClock.stop();
+ if(reading){reading=false;TrainingTracker.pause();}
+}
+function startReading(){
+ if(!active||!question||revealed||document.hidden||!document.hasFocus())return;
+ reading=true;
+ const limit=settings.answerLimit;
+ TrainingTracker.beginPractice(limit===null?Infinity:limit);
+ if(limit!==null)answerClock.start(performance.now(),limit,timeout);
+}
+function renderSession(){
+ $('note-setup').hidden=active;
+ $('note-question-area').hidden=!active;
+ $('note-stop').hidden=!active;
+ $('question-counter').hidden=!active;
+ $('note-settings').querySelectorAll('button,input').forEach(node=>node.disabled=active);
+ $('instrument-field').disabled=active||!settings.soundEnabled;
+ $('reset').disabled=active;
+}
+function saveAnswerLimit(){
+ const input=$('note-answer-limit');
+ settings.answerLimit=AnswerTimer.parse(input.value==='∞'?'':input.value,settings.answerLimit);
+ input.value=AnswerTimer.text(settings.answerLimit,language);
+ save(SETTINGS_KEY,settings);
+}
+function startPractice(){
+ if(active||document.hidden||!document.hasFocus())return;
+ saveAnswerLimit();
+ if(settings.soundEnabled)ScoreAudio.prepare().catch(()=>{});
+ active=true;round={correct:0,answered:0};ordinal=0;question=null;
+ renderSession();chooseQuestion();
+}
+function stopPractice(){
+ if(!active)return;
+ stopReading();ScoreAudio.stop();active=false;question=null;revealed=false;judged=false;grade=null;
+ $('score').replaceChildren();
+ rememberQuestion();renderSession();updateStats();
 }
 let audioState={state:'none',info:null};
 const t=(key,values)=>NoteI18n.get(language,key,values);
@@ -67,7 +104,7 @@ function applySettings(){
   }
   $('accidentals').checked=!!settings.accidentals;
   $('sound-enabled').checked=!!settings.soundEnabled;
-  $('instrument-field').disabled=!settings.soundEnabled;
+  $('instrument-field').disabled=active||!settings.soundEnabled;
   refreshSoundControls();
 }
 function refreshSoundControls(){
@@ -127,25 +164,20 @@ function changeLanguage(lang){
   document.title=t('title');
   $('sidebar').setAttribute('aria-label',t('sidebarAria'));
   for(const node of document.querySelectorAll('[data-i18n]'))node.textContent=t(node.dataset.i18n);
+  $('note-answer-limit').setAttribute('aria-label',t('answerTime'));
+  $('note-answer-limit').value=AnswerTimer.text(settings.answerLimit,language);
   refreshSoundControls();
   refreshQuestionLabels();
   updateStats();
 }
-function chooseQuestion(saved=null){
-  ScoreAudio.stop();
-  const previous=question;
-  if(saved && typeof saved.id==='string' && Number.isInteger(saved.ordinal) && saved.ordinal>0){
-    try{question=ScoreCore.buildQuestion(saved.question);}catch(_){saved=null;}
-  }else saved=null;
-  if(saved){
-    questionId=saved.id;ordinal=saved.ordinal;
-    if(Number.isInteger(saved.round?.answered)&&Number.isInteger(saved.round?.correct))round=saved.round;
-  }else{
-    question=ScoreCore.generate(settings,previous,summarizeWeak().weak);
-    questionId=crypto.randomUUID?.()||Date.now()+'-'+Math.random();ordinal++;
-  }
+function chooseQuestion(){
+  if(!active)return;
+  stopReading();ScoreAudio.stop();
+  question=ScoreCore.generate(settings,question,summarizeWeak().weak);
+  questionId=crypto.randomUUID?.()||Date.now()+'-'+Math.random();ordinal++;
   revealed=false;judged=false;grade=null;
   audioState={state:'none',info:null};
+  $('note-timeout').hidden=true;
   $('answer-placeholder').hidden=false;
   $('answer-content').hidden=true;
   $('localized-note').hidden=true;
@@ -158,14 +190,10 @@ function chooseQuestion(saved=null){
   for(const id of ['correct','wrong']){$(id).disabled=false;$(id).classList.remove('selected');}
   renderStaff(question);
   refreshQuestionLabels();
-  if(saved?.revealed){
-    reveal(false);
-    const recorded=history.find(row=>row.id===questionId);
-    if(recorded||typeof saved.grade==='boolean'){
-      grade=recorded?recorded.correct:saved.grade;judged=true;showGrade();
-    }
-  }
-  rememberQuestion();updateReading();updateStats();
+  rememberQuestion();updateStats();
+  // Return to the score before starting the next timed window, including on phones.
+  $('question-title').closest('.section-title-row').scrollIntoView({block:'start',behavior:'instant'});
+  startReading();
 }
 function renderAudioState(){
   const status=$('audio-status');
@@ -180,7 +208,7 @@ function renderAudioState(){
   }
 }
 async function listen(){
-  if(!revealed||!settings.soundEnabled)return;
+  if(!active||!question||!revealed||!settings.soundEnabled)return;
   const token=question;
   audioState={state:'loading',info:null};renderAudioState();
   try{
@@ -189,9 +217,9 @@ async function listen(){
     audioState={state:'playing',info};renderAudioState();
   }catch(e){if(token===question&&settings.soundEnabled){audioState={state:'failed',info:null};renderAudioState();}}
 }
-function reveal(withSound=true){
-  if(revealed)return;
-  revealed=true;updateReading();
+function reveal(withSound=true,timedOut=false){
+  if(!active||!question||revealed)return;
+  revealed=true;stopReading();
   $('answer-placeholder').hidden=true;
   $('answer-placeholder').style.display='none';
   $('answer-content').hidden=false;
@@ -199,17 +227,26 @@ function reveal(withSound=true){
   $('reveal').hidden=true;
   $('judgment').hidden=false;
   $('next').hidden=false;
+  $('note-timeout').hidden=!timedOut;
   refreshQuestionLabels();
+  if(timedOut)mark(false,'timeout');
   rememberQuestion();
   if(withSound && settings.soundEnabled)listen();
 }
-function mark(correct){
-  if(!revealed||judged)return;
+function timeout(){if(active&&reading&&!revealed)reveal(true,true);}
+function requestReveal(event){
+  if(!active||!reading||revealed)return;
+  const pressed=answerClock.pressed(), now=performance.now();
+  const at=event?.detail!==0&&Number.isFinite(pressed)&&now-pressed<=800?pressed:AnswerTimer.stamp(event);
+  if(answerClock.late(at))timeout();else reveal();
+}
+function mark(correct,result='answered'){
+  if(!active||!question||!revealed||judged)return;
   judged=true;grade=correct;
   round.answered++;if(correct)round.correct++;
   history.push({id:questionId,time:new Date().toISOString(),clef:question.clef,keySig:question.keySig,
     step:question.step,accidental:question.accidental,letter:question.letter,name:question.name,
-    midi:question.midi,correct,mode:{...settings}});
+    midi:question.midi,correct,result,mode:{...settings}});
   if(history.length>5000)history=history.slice(-5000);
   save(HISTORY_KEY,history);
   showGrade();rememberQuestion();
@@ -222,49 +259,54 @@ function showGrade(){
   updateStats();
 }
 document.querySelectorAll('[data-setting] button').forEach(button=>button.addEventListener('click',()=>{
+  if(active)return;
   const setting=button.closest('[data-setting]').dataset.setting;
   settings[setting]=button.dataset.value;
   applySettings();save(SETTINGS_KEY,settings);
-  if(setting!=='instrument')chooseQuestion();
-  else {ScoreAudio.stop();audioState={state:'none',info:null};renderAudioState();}
+  if(setting==='instrument'){ScoreAudio.stop();audioState={state:'none',info:null};renderAudioState();}
 }));
 $('sound-enabled').addEventListener('change',e=>{
+  if(active)return;
   settings.soundEnabled=e.target.checked;ScoreAudio.stop();audioState={state:'none',info:null};
   applySettings();renderAudioState();save(SETTINGS_KEY,settings);
 });
 Musik.onLanguage(changeLanguage);
 $('accidentals').addEventListener('change',e=>{
-  settings.accidentals=e.target.checked;save(SETTINGS_KEY,settings);chooseQuestion();
+  if(active)return;
+  settings.accidentals=e.target.checked;save(SETTINGS_KEY,settings);
 });
-$('reveal').addEventListener('click',reveal);
+$('note-answer-limit').addEventListener('change',saveAnswerLimit);
+$('note-start').addEventListener('click',startPractice);
+$('note-stop').addEventListener('click',stopPractice);
+$('reveal').addEventListener('pointerdown',e=>{if(reading)answerClock.press(AnswerTimer.stamp(e));});
+$('reveal').addEventListener('pointercancel',()=>answerClock.release());
+$('reveal').addEventListener('click',e=>{requestReveal(e);answerClock.release();});
 $('replay').addEventListener('click',listen);
 $('correct').addEventListener('click',()=>mark(true));
 $('wrong').addEventListener('click',()=>mark(false));
-$('next').addEventListener('click',()=>chooseQuestion());
+$('next').addEventListener('click',()=>{if(revealed)chooseQuestion();});
 $('export').addEventListener('click',()=>{
   const file=new Blob([JSON.stringify({app:'Note Studio',version:2.1,exportedAt:new Date().toISOString(),language,settings,history},null,2)],{type:'application/json'});
   const link=document.createElement('a');link.href=URL.createObjectURL(file);link.download='note-studio-history.json';
   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 });
 $('reset').addEventListener('click',()=>{
-  if(!window.confirm(t('resetConfirm')))return;
+  if(active||!window.confirm(t('resetConfirm')))return;
   history=[];round={correct:0,answered:0};save(HISTORY_KEY,history);rememberQuestion();updateStats();
 });
 document.addEventListener('keydown',event=>{
-  if(event.repeat||event.ctrlKey||event.altKey||event.metaKey)return;
+  if(!active||event.repeat||event.ctrlKey||event.altKey||event.metaKey)return;
   if(['BUTTON','INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;
-  if(event.code==='Space'){event.preventDefault();reveal();}
+  if(event.code==='Space'){event.preventDefault();requestReveal(event);}
   else if(event.key==='1'){mark(true);}
   else if(event.key==='2'){mark(false);}
   else if(event.key==='Enter'&&revealed){chooseQuestion();}
   else if(event.key.toLowerCase()==='p'&&revealed){listen();}
 });
-function leaveQuestion(){reading=false;TrainingTracker.pause();ScoreAudio.stop();}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)leaveQuestion();else updateReading();});
-window.addEventListener('blur',leaveQuestion);window.addEventListener('focus',updateReading);
-window.addEventListener('pagehide',leaveQuestion);window.addEventListener('pageshow',updateReading);
-document.addEventListener('focusin',updateReading);
-document.addEventListener('focusout',()=>queueMicrotask(updateReading));
-Musik.beforeLeave(leaveQuestion);
-applySettings();changeLanguage(language);updateStats();chooseQuestion(Musik.read(VIEW_KEY));
+// Like Ear Trainer, an interrupted session returns to its start screen.
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPractice();});
+window.addEventListener('blur',stopPractice);
+window.addEventListener('pagehide',stopPractice);
+Musik.beforeLeave(stopPractice);
+applySettings();changeLanguage(language);renderSession();updateStats();
 })();

@@ -1,7 +1,7 @@
 'use strict';
 const scope = self.registration.scope;
 const prefix = 'musik-suite:' + scope + ':';
-const cacheName = prefix + '1.0.0-title-fix-2';
+const cacheName = prefix + '1.0.1-note-practice';
 const files = [
   "ear/answer-timer.js",
   "ear/ap-focus-model.js",

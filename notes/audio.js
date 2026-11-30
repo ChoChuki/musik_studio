@@ -8,17 +8,22 @@ window.ScoreAudio = (() => {
     return {instrument, changed: instrument !== chosen, source: 'soundfont'};
   }
   function stop() { request++; instruments?.stop(); }
-  async function play(requested, midi) {
-    stop();
-    const ticket = request;
+  function prepare() {
     if (!context) {
       context = new (window.AudioContext || window.webkitAudioContext)();
       instruments = MusikInstruments.create(context);
     }
+    return context.resume();
+  }
+  async function play(requested, midi) {
+    stop();
+    const ticket = request;
     const info = chooseInstrument(requested, midi);
     // Resume within the input gesture, including on iOS.
     try {
-      await Promise.all([context.resume(), instruments.load(info.instrument)]);
+      await prepare();
+      if (request !== ticket || document.hidden) return null;
+      await instruments.load(info.instrument);
       if (request !== ticket || document.hidden) return null;
       instruments.play(info.instrument, midi);
       return info;
@@ -27,5 +32,5 @@ window.ScoreAudio = (() => {
       throw error;
     }
   }
-  return {play, stop, chooseInstrument};
+  return {play, stop, prepare:async()=>prepare(), chooseInstrument};
 })();
