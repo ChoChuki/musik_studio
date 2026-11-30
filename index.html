@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f6f7f2">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Musik">
+  <title>Musik</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./metronome/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="./metronome/apple-touch-icon.png">
+  <link rel="stylesheet" href="./shared/suite.css">
+</head>
+<body>
+  <nav id="musik-nav" aria-label="Musik">
+    <div class="musik-inner">
+      <div class="musik-wordmark"><img src="./metronome/icon-192.png" width="32" height="32" alt=""><span>Musik</span></div>
+      <label class="musik-picker musik-app"><span id="musik-app-label"></span><select id="musik-app"></select></label>
+      <label class="musik-picker musik-locale"><span id="musik-language-label"></span><select id="musik-language"></select></label>
+      <div class="musik-times"><span><small id="musik-today-label"></small><b id="musik-today">00:00</b></span><span><small id="musik-total-label"></small><b id="musik-total">00:00</b></span></div>
+    </div>
+  </nav>
+  <aside id="dailyGoalNotice" hidden><strong id="dailyGoalText" role="status"></strong><button type="button" id="dailyGoalDismiss">OK</button></aside>
+  <p id="musik-error" role="alert" hidden></p>
+  <div id="musik-view"></div>
+  <noscript>请开启 JavaScript 以使用 Musik。 Enable JavaScript to use Musik.</noscript>
+<template id="view-metronome">
+<main class="shell">
+    <div class="title-row"><h1 data-text="title">节拍器</h1><div class="shortcut"><kbd data-text="space">空格</kbd><span data-text="shortcut">开始 / 停止</span></div></div>
+    <div class="studio">
+      <section class="console" aria-label="节拍器" data-label="title">
+        <div class="face">
+          <div class="face-top"><label for="bpm" data-text="tempo">速度</label><div id="transport-status" class="status"><i aria-hidden="true"></i><span id="status-text" role="status">就绪</span></div></div>
+          <div class="readout">
+            <div class="tempo-readout"><div class="bpm-wrap"><input id="bpm" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="96" autocomplete="off" spellcheck="false" aria-describedby="bpm-unit"></div><span id="bpm-unit">BPM</span></div>
+            <canvas id="pendulum" width="360" height="196" aria-hidden="true"></canvas>
+          </div>
+          <div class="beat-section"><div class="beat-caption"><span data-text="accents">重音</span><small data-text="accentHint">点拍点切换重音</small></div>
+            <div id="beat-pads" class="beat-pads" role="group" data-label="accents" aria-label="重音"></div>
+          </div>
+        </div>
+        <div class="console-controls">
+          <div class="tempo-slider"><button id="slower" type="button" class="step" aria-label="降低速度" data-label="slower">−</button><input id="tempo-range" type="range" min="20" max="300" step="1" value="96" aria-label="速度" data-label="tempo"><button id="faster" type="button" class="step" aria-label="提高速度" data-label="faster">+</button></div>
+          <div class="transport"><button id="play" type="button" class="primary"><span class="transport-icon" aria-hidden="true"></span><span id="play-text">开始</span></button><button id="tap" type="button" class="tap"><span data-icon="tap" aria-hidden="true"></span><span id="tap-text" aria-live="polite">点按测速</span></button></div>
+          <p id="audio-notice" class="notice" role="alert" hidden></p>
+        </div>
+      </section>
+      <section class="settings" aria-labelledby="settings-title">
+        <h2 id="settings-title"><span class="settings-icon" data-icon="controls" aria-hidden="true"></span><span data-text="settings">节奏设置</span></h2>
+        <div class="setting-body">
+          <fieldset><legend data-text="meter">拍号</legend><div class="meters" id="meters"></div><p id="unit-hint" class="unit-hint"></p></fieldset>
+          <fieldset class="division-field"><legend data-text="division">每拍细分</legend><div class="divisions" id="divisions"></div></fieldset>
+          <div class="sound-area"><fieldset><legend data-text="sound">音色</legend><div class="sounds" id="sounds"></div></fieldset>
+            <div class="volume-heading"><label for="volume" data-text="volume">音量</label><output id="volume-value" for="volume">75%</output></div>
+            <div class="volume-control"><button type="button" id="mute" class="mute" aria-label="静音" aria-pressed="false"><span id="speaker-icon" data-icon="speaker" aria-hidden="true"></span></button><input id="volume" type="range" min="0" max="100" step="1" value="75"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</template>
+
+<template id="view-ear">
+<main class="app-shell">
+        <header class="app-header">
+            <div class="header-top">
+                <label class="header-picker" for="instrumentSelect">
+                    <span id="instrumentLabel">Instrument</span>
+                    <select id="instrumentSelect">
+                        <option value="violin" selected>Violin</option>
+                        <option value="piano">Piano</option>
+                    </select>
+                </label>
+                <h1 id="appTitle"><span id="earTitle">Ear Trainer</span> <small id="appVersion"></small></h1>
+                
+            </div>
+            
+            <button id="audioReload" type="button" class="secondary" hidden>Reload audio</button>
+            
+            <p id="status" class="status" aria-live="polite"></p>
+        </header>
+
+        <p id="storageWarning" role="alert" hidden></p>
+        <section class="settings-card" id="settingsCard">
+            <div class="settings-grid">
+                <label><span data-i="mode"></span><select id="modeSelect"><option value="single" data-i="one"></option><option value="interval" data-i="two"></option><option value="free" data-i="free"></option></select></label>
+                <label id="displayRow"><span data-i="answerWith"></span><select id="displaySelect"><option value="buttons" data-i="buttons"></option><option value="instrument" data-i="instrument"></option></select></label>
+                <label class="wide"><span data-i="sound"></span><select id="soundSelect" aria-describedby="soundHint"><option value="piano" data-i="piano"></option><option value="violin" data-i="violin"></option><option value="mixed" data-i="mixed"></option></select></label>
+            </div>
+            <p id="soundHint" class="mini" data-i="mixedHint" hidden></p>
+            <div id="apSettings">
+                <fieldset><legend data-i="learningNotes"></legend><div id="learningNotes" class="note-grid"></div><p id="otherHint" class="mini" data-i="otherHint" hidden></p></fieldset>
+                <fieldset><legend data-i="octaves"></legend><div id="octaves" class="octave-grid"></div></fieldset>
+                <fieldset class="selection-preview"><legend data-i="previewSelected"></legend><div id="selectionPreviewKeys" class="preview-grid" aria-label="Preview" aria-describedby="selectionPreviewLabel"></div><p id="selectionPreviewLabel" class="mini" role="status" aria-live="polite"></p></fieldset>
+                <label class="option-row"><input type="checkbox" id="blindCheck"><span data-i="blind"></span></label>
+            </div>
+            <div id="rpSettings" hidden>
+                <div class="settings-grid">
+                    <label><span data-i="minInterval"></span><select id="minIntervalSelect"></select></label>
+                    <label><span data-i="maxInterval"></span><select id="maxIntervalSelect"></select></label>
+                    <label class="wide"><span data-i="direction"></span><select id="directionSelect"><option value="both" data-i="random"></option><option value="higher" data-i="up"></option><option value="lower" data-i="down"></option></select></label>
+                </div>
+                <details id="rangeDetails" data-remember-open><summary><span data-i="pitchRange"></span> · <span id="rangeLabel"></span></summary>
+                    <div class="settings-grid"><label><span data-i="from"></span><select id="startNote"></select></label><label><span data-i="to"></span><select id="endNote"></select></label></div>
+                </details>
+            </div>
+            <div id="commonSettings">
+                <label class="time-setting"><span data-i="answerTime"></span><input id="answerLimitSelect" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Answer time (seconds)"></label>
+                <details id="earAdvanced" data-remember-open><summary data-i="advanced"></summary>
+                    <label class="option-row"><input type="checkbox" id="autoNextCheck" checked><span data-i="autoNext"></span></label>
+                    <label class="option-row" id="maskRow"><input type="checkbox" id="maskCheck" checked><span data-i="mask"></span></label>
+                    <p class="mini" data-i="timeHint"></p>
+                </details>
+            </div>
+            <p id="configError" role="alert" hidden></p>
+        </section>
+        <div id="practicePanel">
+            <section id="controls" class="controls unified-controls">
+                <button id="playButton" class="primary" disabled data-i="start"></button>
+                <button id="nextButton" class="secondary" hidden data-i="next"></button>
+                <button id="replayButton" class="secondary" hidden data-i="replay"></button>
+            </section>
+            <section id="answerCard" class="answer-card" hidden>
+                <div id="sessionScore" class="session-score"></div>
+                <div id="answerText" role="status" aria-live="polite"></div>
+                <div id="answerTimer" class="answer-timer" aria-hidden="true" hidden><span></span></div>
+            </section>
+            <div id="answerArea" hidden>
+                <div id="extraAnswers" class="extra-answers" hidden><button id="otherButton" type="button" class="secondary other-answer" data-i="other"></button><button id="unsureButton" class="secondary" data-i="unsure"></button><button id="relativeButton" class="secondary" data-i="relative" hidden></button></div>
+                <section id="buttonBoard" class="button-board" hidden>
+                    <div id="apNameKeys" class="note-grid" role="group" aria-label="Note name"></div>
+                    <div id="apOctaveKeys" class="octave-grid" role="group" aria-label="Octave"></div>
+                    <div id="intervalAnswers" class="interval-answers" role="group" aria-label="Semitones"></div>
+                    <p id="previewLabel" class="mini" role="status" hidden></p>
+                </section>
+                <section class="keyboard-card" id="keyboardCard" hidden>
+                    <div id="keyboardScroller" class="keyboard-scroller"><div id="keyboard" class="keyboard"></div></div>
+                </section>
+            </div>
+        </div>
+        <section id="sessionSummary" class="settings-card" hidden><h2 data-i="results"></h2><div id="summaryBody"></div><details id="reviewDetails" hidden><summary data-i="review"></summary><ol id="reviewList"></ol></details></section>
+        <details id="statistics" data-remember-open class="settings-card history-card">
+            <summary data-i="statistics"></summary><div id="historyBody"></div>
+            <div class="history-actions"><button id="exportButton" class="secondary" data-i="backup"></button><button id="importButton" class="secondary" data-i="restore"></button><input id="importFile" type="file" accept=".json,application/json" hidden></div>
+            <p class="mini" id="historyNotice" role="status"></p>
+        <section class="tracker-strip" aria-label="Training time">
+            <p id="trackerStatus">今日有效训练 0/60 分钟 · 仅本机，未同步</p>
+            <details id="timeSyncSettings" data-remember-open class="tracker-config">
+                <summary><span id="trackerSettingTitle">训练时间同步设置</span> <span id="trackerSync"></span></summary>
+                <label><span id="trackerEndpointLabel">Cloudflare 同步 Worker HTTPS 地址</span>
+                    <input id="trackerEndpoint" type="url" placeholder="https://your-sync-worker.workers.dev" autocomplete="off">
+                </label>
+                <label><span id="trackerKeyLabel">个人配对码（不同网站和设备须完全相同）</span>
+                    <input id="trackerKey" type="text" maxlength="32" autocomplete="off" spellcheck="false">
+                </label>
+                <div class="tracker-buttons">
+                    <button type="button" id="trackerSave" class="secondary">保存同步设置</button>
+                    <button type="button" id="trackerCopy" class="secondary">复制配对码</button>
+                </div>
+                <div id="trackerHistory" class="tracker-history"></div>
+                <p id="trackerConfigMessage">未配置云端前，两个网站与设备的进度不能合并。</p>
+            </details>
+        </section>
+
+        </details>
+    </main>
+</template>
+
+<template id="view-rhythm">
+<div class="wrap">
+  <header>
+    
+    <div class="eyebrow">RHYTHM LAB · V1.1</div>
+    <h1 data-i18n="title">节奏训练室</h1>
+    <p class="subtitle" data-i18n="tagline">从听见拍子，到拥有自己的时间感。</p>
+    <div class="top-stats"><span class="pill" id="statSessions">已完成 0 次</span><span class="pill" id="statRecent">最近命中率 —</span><span class="pill" id="statCal">校准偏移 未设置</span></div>
+  </header>
+  <main>
+    <section class="card" aria-label="训练模式" data-i18n-aria="modeTitle">
+      <div class="tabs" role="tablist" aria-label="训练模式" data-i18n-aria="modeTitle">
+        <button type="button" class="tab" role="tab" data-mode="pulse" aria-selected="true" data-i18n="modePulse">① 跟随节拍</button>
+        <button type="button" class="tab" role="tab" data-mode="silent" aria-selected="false" data-i18n="modeSilent">② 静音保持</button>
+        <button type="button" class="tab" role="tab" data-mode="reading" aria-selected="false" data-i18n="modeReading">③ 节奏视读</button>
+      </div>
+      <p class="mode-intro" id="modeIntro">先听一小节预备拍；随后连续四小节跟着节拍点击。结束后查看命中率和时间误差。</p>
+    </section>
+    <section class="card" aria-label="训练设置" data-i18n-aria="settings">
+      <h2 class="section-title" data-i18n="settings">训练设置</h2>
+      <div class="settings">
+        <div class="control-group">
+          <label class="small-label" for="tempoValue" data-i18n="tempo">速度 BPM</label>
+          <div class="stepper"><button type="button" id="minusTempo" aria-label="降低每分钟拍数" data-i18n-aria="decrease">−</button><div><div class="tempo-value" id="tempoValue">80</div><div class="tempo-unit" data-i18n="perMinute">每分钟拍数</div></div><button type="button" id="plusTempo" aria-label="提高每分钟拍数" data-i18n-aria="increase">+</button></div>
+        </div>
+        <div class="control-group">
+          <label class="small-label" for="meter" data-i18n="meter">拍号</label>
+          <select id="meter" aria-label="选择拍号" data-i18n-aria="meterChoose"><option value="4">4/4</option><option value="3">3/4</option></select>
+        </div>
+        <div class="control-group" id="difficultyGroup">
+          <label class="small-label" for="difficulty" data-i18n="difficulty">节奏难度</label>
+          <select id="difficulty"><option value="1" data-i18n="basic">基础 · 四分/八分/二分</option><option value="2" data-i18n="advanced">进阶 · 附点/切分</option></select>
+        </div>
+        <div class="setting-grow">
+          <label class="small-label" for="tempoSlider" data-i18n="fineTempo">细调速度</label>
+          <input type="range" id="tempoSlider" min="40" max="160" step="1" value="80" aria-label="速度滑块" data-i18n-aria="sliderAria">
+        </div>
+      </div>
+      <div class="hint" id="settingsHint">声音仅用于预备与节拍引导；建议先用 60–80 BPM。</div>
+      <div class="setup-actions">
+        <button type="button" class="btn primary" id="startBtn" data-i18n="start">▶ 开始训练</button>
+        <button type="button" class="btn danger hidden" id="stopBtn" data-i18n="stop">■ 停止</button>
+        <button type="button" class="btn subtle" id="regenerateBtn" data-i18n="newPattern">↻ 换一组节奏</button>
+        <button type="button" class="btn secondary" id="calibrateBtn" data-i18n="calibrate">校准点击偏移</button>
+        <button type="button" class="btn secondary" id="testAudioBtn" data-i18n="preview">试听节拍</button>
+      </div>
+    </section>
+    <section class="card" aria-label="训练区" data-i18n-aria="practice">
+      <div class="practice-header">
+        <div><h2 class="section-title" style="margin:0 0 5px" data-i18n="practice">训练区</h2><div class="status" id="statusText" role="status" aria-live="polite">准备就绪 · 点击“开始训练”</div></div>
+        <span class="tag" id="phaseTag">等待开始</span>
+      </div>
+      <div class="staff-area hidden" id="staffArea" aria-label="节奏谱" data-i18n-aria="staffAria"></div>
+      <div class="practice-board">
+        <div class="session-top"><span class="phase" id="phaseText">音频会在开始后播放</span><span class="elapsed" id="tapCount">空格键 / 触屏</span></div>
+        <button type="button" id="tapPad" class="tap-pad" aria-label="节奏点击板：触摸屏幕或按空格键" data-i18n-aria="padAria">
+          <span class="tap-big" id="padBig">点击这里打拍子</span>
+          <span class="tap-small" id="padSmall">手机触摸 · 电脑按空格键</span>
+        </button>
+      </div>
+      <p class="hint" id="modeHint">训练期间不要切换到其他应用；iPhone 请保持屏幕点亮。</p>
+    </section>
+    <section class="card results" id="resultCard" aria-label="训练结果" data-i18n-aria="results">
+      <h2 class="section-title" id="resultTitle" data-i18n="results">本次结果</h2>
+      <div class="results-grid" id="resultMetrics"></div>
+      <p class="feedback" id="resultFeedback"></p>
+      <div id="errorSummary"></div>
+    </section>
+    <section class="card" aria-label="练习记录" data-i18n-aria="history">
+      <div class="history-head"><h2 class="section-title" data-i18n="history">练习记录</h2><div class="history-actions"><button class="btn secondary" type="button" id="exportBtn" data-i18n="export">导出 CSV</button><button class="btn secondary" type="button" id="clearBtn" data-i18n="clear">清除记录</button></div></div>
+      <div id="historyContent"></div>
+      <p class="hint" data-i18n="privacy">记录只保存在当前浏览器，不会上传。Safari 无痕浏览或清除网站数据后可能丢失；需要长期保存请定期导出 CSV。</p>
+    </section>
+  </main>
+  <p class="footer" data-i18n="footer">Rhythm Lab v1.0 · 离线可用 · 仅供日常节奏练习，不代替专业演奏时值测量</p>
+</div>
+</template>
+
+<template id="view-notes">
+<div class="app-shell">
+    <header class="site-header">
+      <div class="brand">
+        <div class="brand-symbol" aria-hidden="true">♫</div>
+        <div><h1><span class="brand-lead" data-i18n="brand">读谱</span> <span>Note Studio</span></h1></div>
+      </div>
+      <div class="header-right">
+        <span class="header-motto"><span class="live-dot"></span><span data-i18n="motto">每天一点，读出音乐</span></span>
+        
+      </div>
+    </header>
+    <main class="main-grid">
+      <section class="practice-column" aria-labelledby="question-title">
+        <div class="section-title-row"><div><div class="section-kicker" data-i18n="practiceKicker">识谱练习</div><h2 id="question-title" data-i18n="questionTitle">读出这个音符</h2></div><div class="counter-badge" id="question-counter">第 01 题</div></div>
+        <div class="sheet-card">
+          <div class="sheet-topline"><span id="clef-label">高音谱号</span><span id="key-hint">无调号</span></div>
+          <div class="score-space" id="score-space"><svg id="score" viewBox="0 0 760 330" role="img" aria-label="五线谱音符识别题"></svg></div>
+          <div class="sheet-bottomline"><span data-i18n="scoreTip">观察谱号、调号与音符位置</span><span data-i18n="quarterNote">● 四分音符</span></div>
+        </div>
+        <div class="answer-card" id="answer-card" aria-live="polite">
+          <div id="answer-placeholder" class="answer-placeholder"><span class="placeholder-symbol">?</span><span data-i18n="answerPrompt">先在心中说出 A–G 音名，再揭晓答案。</span></div>
+          <div id="answer-content" class="answer-content" hidden>
+            <div class="answer-top"><div><div class="answer-overline" data-i18n="answerOverline">音名 · ANSWER</div><div class="answer-main" id="answer-name">F♯4</div></div><div class="answer-letter" id="answer-letter">音级 F</div></div>
+            <div class="localized-note" id="localized-note" hidden></div>
+            <p class="answer-explain" id="answer-explain"></p>
+            <div class="play-row" id="play-row"><button type="button" id="replay" class="small-action"><span aria-hidden="true">♫</span> <span data-i18n="replay">再听一次</span></button><span id="audio-status" role="status"></span></div>
+          </div>
+        </div>
+        <div class="action-area">
+          <button type="button" id="reveal" class="primary-action"><span class="action-icon">◎</span> <span id="reveal-label">显示答案并播放</span> <span class="action-kbd">SPACE</span></button>
+          <div id="judgment" class="judgment" hidden>
+            <div class="judgment-title"><span data-i18n="judgmentTitle">刚才想对了吗？</span><span data-i18n="judgmentHelp">自己判断，不强制输入答案</span></div>
+            <div class="judgment-buttons"><button type="button" id="correct" class="mark-button correct"><span>✓</span> <span data-i18n="correct">想对了</span> <kbd>1</kbd></button><button type="button" id="wrong" class="mark-button wrong"><span>×</span> <span data-i18n="wrong">没想起来</span> <kbd>2</kbd></button></div>
+          </div>
+          <button type="button" id="next" class="next-action" hidden><span data-i18n="next">下一题</span> <span aria-hidden="true">→</span> <kbd>ENTER</kbd></button>
+        </div>
+        <p class="below-help"><span id="silent-tip">音符先静默呈现；只有揭晓后才播放声音。</span><span class="desktop-tip" data-i18n="shortcuts"> 快捷键：空格揭晓 · 1 对 · 2 错 · Enter 下一题 · P 重播</span></p>
+      </section>
+      <aside class="sidebar" id="sidebar" aria-label="练习设置与统计">
+        <section class="side-panel settings-panel"><div class="panel-heading"><div><span class="section-kicker" data-i18n="settingsKicker">练习控制</span><h3 data-i18n="settingsTitle">练习设置</h3></div><span class="decorative-star" aria-hidden="true">✳</span></div>
+          <fieldset class="field"><legend><strong data-i18n="clefSetting">谱号</strong> </legend><div class="segmented three" data-setting="clef"><button type="button" data-value="both" data-i18n="both" aria-pressed="true">混合</button><button type="button" data-value="treble"><span data-i18n="trebleShort">高音</span> 𝄞</button><button type="button" data-value="bass"><span data-i18n="bassShort">低音</span> 𝄢</button></div></fieldset>
+          <fieldset class="field"><legend><strong data-i18n="keySetting">调号范围</strong> </legend><div class="segmented four" data-setting="keys"><button type="button" data-value="none" data-i18n="none">无</button><button type="button" data-value="two">0–2</button><button type="button" data-value="four">0–4</button><button type="button" data-value="all">0–7</button></div></fieldset>
+          <fieldset class="field"><legend><strong data-i18n="rangeSetting">音域</strong></legend><div class="segmented two" data-setting="range"><button type="button" data-value="basic" data-i18n="basic">常用音域</button><button type="button" data-value="wide" data-i18n="wide">扩展加线</button></div></fieldset>
+          <label class="toggle-field sound-toggle"><span><strong data-i18n="soundEnabled">播放声音</strong><small data-i18n="soundHelp">揭晓时播放音符；关闭后纯识谱</small></span><span class="switch"><input id="sound-enabled" type="checkbox" checked><span class="switch-track"></span></span></label>
+          <fieldset class="field" id="instrument-field"><legend><strong data-i18n="instrumentSetting">声音</strong> </legend><div class="segmented three" data-setting="instrument"><button type="button" data-value="violin" data-i18n="violin">小提琴</button><button type="button" data-value="piano" data-i18n="piano">钢琴</button><button type="button" data-value="random" data-i18n="random">随机</button></div></fieldset>
+          <label class="toggle-field"><span><strong data-i18n="accidentalsLabel">临时升降还原记号</strong><small data-i18n="accidentalsHelp">在调号之外加入 ♯、♭、♮</small></span><span class="switch"><input id="accidentals" type="checkbox"><span class="switch-track"></span></span></label>
+        </section>
+        <section class="side-panel stats-panel"><div class="panel-heading"><div><span class="section-kicker" data-i18n="progressKicker">学习进度</span><h3 data-i18n="statsTitle">练习记录</h3></div><span class="stats-icon" aria-hidden="true">↗</span></div>
+          <div class="stats-grid"><div><div class="metric-number" id="session-answered">0</div><div class="metric-label" data-i18n="sessionCount">本轮已判题</div></div><div><div class="metric-number" id="session-accuracy">—</div><div class="metric-label" data-i18n="sessionAccuracy">本轮正确率</div></div><div><div class="metric-number" id="all-answered">0</div><div class="metric-label" data-i18n="allCount">累计判题</div></div></div>
+          <div class="stats-divider"></div><div class="weak-row"><span data-i18n="weakLabel">近期需要注意的音级</span><strong id="weakest">—</strong></div>
+          <div class="stat-tools"><button type="button" id="export" class="text-link" data-i18n="export">导出记录 ↗</button><button type="button" id="reset" class="text-link subdued" data-i18n="reset">清空统计</button></div>
+        </section>
+        <details id="noteHelp" data-remember-open class="help-details"><summary><span data-i18n="helpTitle">怎么看这类题？</span> <span class="help-plus">＋</span></summary><div class="help-body"><span data-i18n="helpBody">高音谱号最下面的线是 E4；低音谱号最下面的线是 G2。依次沿“线—间—线”向上数 A–G。调号会改变对应音级；临时记号优先于调号。答案同时显示字母、升降号和八度。</span><p data-i18n="helpExample">例如：高音谱号第二线为 G4；若调号含 G♯，则发声为 G♯4。标准音高 A4 = 440 Hz。</p><p data-i18n="helpNaming">主答案统一使用国际字母音名 A–G；下方另显示当前语言的常用音名（德语采用 H / B 命名）。</p></div></details>
+      </aside>
+    </main>
+    <footer class="app-footer"><span>NOTE STUDIO / 2.1</span><span data-i18n="footer">适合手机 · 可离线练习 · 进度保存在本机</span></footer>
+  </div>
+</template>
+<script src="./shared/suite.js"></script>
+</body>
+</html>

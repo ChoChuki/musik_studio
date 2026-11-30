@@ -1,0 +1,33 @@
+:root{--musik-nav-height:64px;color-scheme:light}
+body{margin:0}
+[hidden]{display:none!important}
+#musik-nav{position:sticky;top:0;z-index:20;color:#203c34;background:#fafbf6;border-bottom:1px solid #cbd4c7;font:500 15px/1.15 'Instrument Sans',system-ui,sans-serif;letter-spacing:normal}
+#musik-nav *{box-sizing:border-box}
+.musik-inner{max-width:1120px;margin:auto;display:flex;align-items:center;gap:18px;padding:calc(8px + env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 8px max(20px,env(safe-area-inset-left))}
+.musik-wordmark{display:flex;align-items:center;gap:9px;padding-right:12px;border-right:1px solid #ccd5c9}
+.musik-wordmark img{border-radius:8px;display:block}
+.musik-wordmark span{font:600 30px/1 Baskervville,Georgia,serif;letter-spacing:-.06em}
+#musik-nav .musik-picker{display:grid;min-width:0;gap:2px;margin:0;color:inherit;font:inherit;text-align:left}
+#musik-nav .musik-picker>span,.musik-times small{font:600 11px/1.15 'Instrument Sans',system-ui,sans-serif;color:#50665b}
+#musik-nav select{width:auto;max-width:100%;min-width:0;min-height:30px;height:30px;cursor:pointer;text-align:start;font:650 14px/1.2 'Instrument Sans',system-ui,sans-serif;color:#203c34;border:1px solid #c6d1c4;border-radius:6px;padding:2px 5px;background:#fff}
+#musik-nav select:focus-visible,#dailyGoalNotice button:focus-visible{outline:3px solid #aa702a;outline-offset:2px}
+.musik-times{margin-left:auto;display:flex;gap:20px;align-items:center}.musik-times>span{display:grid;gap:4px}.musik-times b{font:650 16px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#213e34}
+#dailyGoalNotice,#musik-error{position:relative;z-index:2;max-width:760px;margin:8px auto;padding:9px 12px;color:#1d3a31;background:#e0eee1;border:1px solid #b9d2bb;border-radius:8px;font:500 14px/1.5 system-ui,sans-serif}
+#dailyGoalNotice{display:flex;align-items:center;justify-content:space-between;gap:12px}#dailyGoalNotice button{font:inherit;color:inherit;min-height:32px;border:1px solid #8ea597;background:white;border-radius:6px;padding:4px 10px}.musik-inner label:focus-within>span{color:#203c34}
+body[data-app=ear] .header-top{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+body[data-app=ear] .app-shell.training-round{min-height:calc(100svh - var(--musik-nav-height))}
+body[data-app=ear] .training-round .keyboard.piano-board{--piano-row-height:clamp(48px,calc((100svh - var(--musik-nav-height) - 175px)/7),86px)}
+body[data-app=ear] .training-round .controls{top:var(--musik-nav-height)}
+body[data-app=rhythm] .card{scroll-margin-top:calc(var(--musik-nav-height) + 8px)}
+@media(max-width:710px){
+ .musik-inner{gap:10px;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+ .musik-wordmark{border:0;padding:0}.musik-wordmark span{display:none}
+ .musik-times{gap:10px}.musik-times b{font-size:14px}
+}
+@media(max-width:535px){
+ .musik-inner{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) auto;column-gap:8px}
+ .musik-wordmark{display:none}.musik-times{display:grid;gap:3px;margin:0;min-width:54px}.musik-times>span{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 5px}
+ .musik-times small{font-size:10px}.musik-times b{font-size:12px}
+ #musik-nav select{width:100%;font-size:13px;min-height:32px}
+}
+@media(max-width:400px){.musik-times{max-width:100px}.musik-times>span{gap:2px 4px}.musik-inner{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) max-content;column-gap:6px}}
