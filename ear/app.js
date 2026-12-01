@@ -1,4 +1,4 @@
-const APP_VERSION = "3.1.9";
+const APP_VERSION = "3.1.10";
 const earViewKey = 'musik-suite-ear-view-v1';
 const earView = Musik.read(earViewKey,{}) || {};
 const instrumentMode = earView.instrument === 'piano' ? 'piano' : 'violin';
@@ -362,7 +362,7 @@ function renderSettings(){
 }
 function validate(){const error=mode==='single'&&!U.apPoolValid(currentPool(),cfg.known)?'rangeError':mode==='interval'&&!U.rpPoolValid(U.rpGroups(rpLo,rpHi,cfg.min,cfg.max,cfg.direction))?'pairError':null;
  $('configError').hidden=!error;$('configError').textContent=error?tr(error):'';$('playButton').disabled=!ready||!!error||importBusy;return !error;}
-function translate(){document.documentElement.lang=currentLanguage;for(const e of document.querySelectorAll('[data-i]'))e.textContent=tr(e.dataset.i);$('instrumentLabel').textContent=tr('instrument');$('earTitle').textContent=Musik.name;$('audioReload').textContent=t('audioReload');$('answerLimitSelect').setAttribute('aria-label',tr('answerTime'));$('apNameKeys').setAttribute('aria-label',tr('noteName'));$('apOctaveKeys').setAttribute('aria-label',tr('octaves'));$('intervalAnswers').setAttribute('aria-label',tr('semitones'));document.querySelector('.tracker-strip').setAttribute('aria-label',$('musik-total-label').textContent);for(const o of $('instrumentSelect').options)o.textContent=t(o.value);TrainingTracker.setLanguage(currentLanguage);status(ready?'ready':'loading');renderSettings();if(summarySession)showSummary(summarySession);if($('statistics').open)refreshHistory();}
+function translate(){document.documentElement.lang=currentLanguage;for(const e of document.querySelectorAll('[data-i]'))e.textContent=tr(e.dataset.i);$('instrumentLabel').textContent=tr('instrument');$('earTitle').textContent=Musik.name;$('audioReload').textContent=t('audioReload');$('answerLimitSelect').setAttribute('aria-label',tr('answerTime'));$('apNameKeys').setAttribute('aria-label',tr('noteName'));$('apOctaveKeys').setAttribute('aria-label',tr('octaves'));$('intervalAnswers').setAttribute('aria-label',tr('semitones'));document.querySelector('.tracker-strip').setAttribute('aria-label',$('musik-today-label').textContent);for(const o of $('instrumentSelect').options)o.textContent=t(o.value);TrainingTracker.setLanguage(currentLanguage);status(ready?'ready':'loading');renderSettings();if(summarySession)showSummary(summarySession);if($('statistics').open)refreshHistory();}
 function render(){
  shell.classList.toggle('training-round',testActive);shell.classList.toggle('board-test',testActive&&display()==='instrument');
  $('settingsCard').hidden=testActive;$('playButton').hidden=!testActive&&mode==='free';$('playButton').textContent=tr(testActive?'stop':'start');$('playButton').classList.toggle('danger',testActive);$('playButton').classList.toggle('primary',!testActive);if(testActive)$('playButton').disabled=false;
@@ -399,7 +399,7 @@ function buildAnswers(){
 }
 function clearFeedback(){resetKeyboardColors();reviewSelection={};clearPreviewMark();for(const b of $('buttonBoard').querySelectorAll('button'))b.classList.remove('picked','correct','wrong');}
 function markReference(){if(session?.mode==='interval'&&session.display==='instrument'&&trial)markPitch(trial.reference,'reference');}
-function cancelAudio(){TrainingTracker.pause();reviewSelection={};generation++;clearTimeout(nextTimer);nextTimer=null;answerClock.stop();deadline=null;onset=null;TrainingCore.cancelAudio();instruments.stop();pendingVoices.clear();pendingSound=null;clearSelectionPreview();}
+function cancelAudio(){reviewSelection={};generation++;clearTimeout(nextTimer);nextTimer=null;answerClock.stop();deadline=null;onset=null;TrainingCore.cancelAudio();instruments.stop();pendingVoices.clear();pendingSound=null;clearSelectionPreview();}
 function renderHeldNotes(){const notes=[...new Set(activePointers.values())];resetKeyboardColors();for(const p of notes)markPitch(p,'active');if(!testActive&&mode==='free')msg(notes.length?notes.map(label).join('  '):tr('freeHint'));}
 function freePlay(midi,pointerId){if(!ready||!idleBoardPlay())return;if(selectionPreview)cancelAudio();S.markLabel(instrumentMode);TrainingCore.rememberLabel(midi);activePointers.set(pointerId,midi);
  if(!activeVoices.has(midi)&&!pendingVoices.has(midi)){
@@ -462,7 +462,7 @@ async function prepareSelectedAudio(){
 function clearPreviewMark(){for(const b of elements.keyboard.querySelectorAll('.active'))b.classList.remove('active');for(const b of $('buttonBoard').querySelectorAll('.audition'))b.classList.remove('audition');$('previewLabel').hidden=true;$('previewLabel').textContent='';}
 // A single review audio path for both answer interfaces. It never submits
 // an answer, and cannot leak feedback during an active blind test.
-function pauseReview(){if(reviewAllowed()){session.reviewPaused=true;clearTimeout(nextTimer);nextTimer=null;}}
+function pauseReview(){if(reviewAllowed()){session.reviewPaused=true;TrainingTracker.pause();clearTimeout(nextTimer);nextTimer=null;}}
 async function previewNotes(notes,mark,allowed){if(!ready||!allowed()||!notes.length)return;
  pauseReview();cancelAudio();clearPreviewMark();const token=generation,timbre=auditionSound();
  try{await ensureAudio(timbre);if(generation!==token||document.hidden||!allowed())return;
@@ -527,23 +527,23 @@ async function start(){if(!ready||testActive||mode==='free'||!validate())return;
  Musik.write(summaryKey,null);
  releaseAllKeys();cancelAudio();$('sessionSummary').hidden=true;summarySession=null;
  const pitches=currentPool();session={id:instrumentMode+(mode==='single'?'-focus-':'-iv-')+id(),mode,display:display(),timbre:cfg.timbre,blind:mode==='single'&&cfg.blind,started:Date.now(),known:mode==='single'?[...cfg.known]:U.range(cfg.min,Math.min(cfg.max??rpHi-rpLo,rpHi-rpLo)),octaves:[...cfg.octaves],pitches,lo:rpLo,hi:rpHi,min:cfg.min,max:cfg.max,direction:cfg.direction,limit:limit(),mask:cfg.mask,auto:cfg.auto,rows:[],recent:[],total:0,correct:0,ordinal:0};
- trial=null;testActive=true;phase=session.mode==='single'?'countdown':'starting';msg(session.mode==='single'?tr('prepare')+' · 3':tr('listen'));clearFeedback();buildAnswers();render();updateBoardRange();
+ trial=null;testActive=true;TrainingTracker.resumePractice();phase=session.mode==='single'?'countdown':'starting';msg(session.mode==='single'?tr('prepare')+' · 3':tr('listen'));clearFeedback();buildAnswers();render();updateBoardRange();
  const token=++generation;
- try{await ensureAudio(session.timbre);if(session?.mode==='single'){for(let i=3;i>=1;i--){if(!canContinue(token))return;msg(tr('prepare')+' · '+i);await delay(1000);}}if(canContinue(token))newQuestion();}catch(_){audioFailure(token);}
+ try{await ensureAudio(session.timbre);if(session?.mode==='single'){for(let i=3;i>=1;i--){if(!canContinue(token)){audioFailure(token);return;}msg(tr('prepare')+' · '+i);await delay(1000);}}if(canContinue(token))newQuestion();else audioFailure(token);}catch(_){audioFailure(token);}
 }
 function newQuestion(){if(!testActive||!session||!['countdown','starting','done','error'].includes(phase))return;cancelAudio();session.reviewPaused=false;clearFeedback();pickName=pickOctave=pickNameAt=null;
  const previous=TrainingCore.lastQuestion(instrumentMode);let q;
  if(session.mode==='single'){const pitch=U.drawAP(session.pitches,session.known,previous?.target,session.recent,session.blind,TrainingCore.recentLabel(instrumentMode));if(pitch!==null)q={pitch,target:pitch,reference:null};}
  else {const pair=U.drawRP(U.rpGroups(session.lo,session.hi,session.min,session.max,session.direction,previous),previous);if(pair)q=pair;}
- if(!q){trial=null;phase='error';msg(tr(session.mode==='single'?'rangeError':'pairError'),'bad');render();return;}
+ if(!q){TrainingTracker.pause();trial=null;phase='error';msg(tr(session.mode==='single'?'rangeError':'pairError'),'bad');render();return;}
  const a=session,ordinal=++a.ordinal;trial={...q,id:a.id+'-'+ordinal,sessionId:a.id,ordinal,protocol:a.mode==='single'?9:1,sourceVersion:APFocusModel.sourceVersion,source:instrumentMode,timbre:U.drawTimbre(a.timbre),timbreMode:a.timbre,unified:1,kind:a.blind?'cold':'learn',known:[...a.known],learned:[...a.known],responseMode:'set',answerInterface:a.display,poolSize:a.mode==='single'?new Set(a.pitches.map(p=>p%12)).size:undefined,day:S.day(),previousPitch:previous?.target??null,guess:null,correct:false,octaveCorrect:null,guessOctave:null,replayed:0,rtMs:null,nameRtMs:null,assistedRtMs:null,playedAt:null,submittedAt:null,limitMs:a.limit,result:'interrupted',eligibleCold:false,firstRecorded:false,resetNoteCount:0};
  if(a.mode==='single')trial.sampleId=APFocusModel.sampleId(trial.timbre,q.pitch);
  else trial.direction=q.direction==='higher'?'up':'down';
  playTrial(false);
 }
-function audioFailure(token){if(token!==generation||!testActive)return;cancelAudio();phase='error';msg(tr('audioError'),'bad');render();}
-async function playTrial(replaying){if(!session||!trial||!testActive)return;cancelAudio();const token=generation,row=trial,a=session;phase='loading';pickName=pickOctave=pickNameAt=null;clearFeedback();render();
- try{await ensureAudio(row.timbre);if(!canContinue(token))return;
+function audioFailure(token){if(token!==generation||!testActive)return;TrainingTracker.pause();cancelAudio();phase='error';msg(tr('audioError'),'bad');render();}
+async function playTrial(replaying){if(!session||!trial||!testActive)return;TrainingTracker.resumePractice();cancelAudio();const token=generation,row=trial,a=session;phase='loading';pickName=pickOctave=pickNameAt=null;clearFeedback();render();
+ try{await ensureAudio(row.timbre);if(!canContinue(token)){audioFailure(token);return;}
   const last=S.lastPracticeAt(instrumentMode),rest=last===null||S.rested(last),mask=a.mode==='single'&&!replaying&&a.mask&&(a.ordinal>1||!rest);
   let at=audioContext.currentTime+.05;const firstNoteAt=at;let maskEnd=at;
   if(mask){const n=3+Math.floor(Math.random()*2);row.resetNoteCount=n;row.resetSoundOn=true;msg(tr('interference'));maskEnd=TrainingCore.resetTones((m,t,d,v)=>queueInstrumentNote(U.drawTimbre(a.timbre),m,t,d,v),at,{previous:row.previousPitch,count:n,duration:PLAY_DURATION});at=maskEnd+TrainingCore.resetGap();}
@@ -553,11 +553,6 @@ async function playTrial(replaying){if(!session||!trial||!testActive)return;canc
   if(!replaying){row.playedAt=Math.round(Date.now()+clock.when-performance.now());row.timing=clock.method;row.gapSincePracticeMs=last===null?null:Math.max(0,row.playedAt-last);row.eligibleCold=a.blind&&a.ordinal===1&&!mask&&S.rested(last,row.playedAt);row.firstRecorded=a.blind&&a.ordinal===1&&!mask&&last===null;row.firstOfDay=a.blind&&a.ordinal===1&&(last===null||S.day(new Date(last))!==row.day);}
   // First audible sound (including interference) ends the rest period even if stopped before the target.
   const firstClock=APFocusModel.outputClock(audioContext,firstNoteAt);
-  if(mask){
-   const startsIn=firstClock.when-performance.now(), length=(maskEnd-firstNoteAt)*1000;
-   // Schedule only the audible phrase. Cancellation truncates it, and the silent gap earns no time.
-   TrainingTracker.beginPractice(length+Math.min(0,startsIn),Math.max(0,startsIn));
-  }
   if(!await TrainingCore.waitForAudio(audioContext,audioContext.currentTime+(firstClock.when-performance.now())/1000,()=>canContinue(token))){audioFailure(token);return;}
   if(!canContinue(token)||trial!==row)return;
   // The first RP note is the public reference. Reveal its position at its
@@ -568,7 +563,7 @@ async function playTrial(replaying){if(!session||!trial||!testActive)return;canc
   if(!canContinue(token)||trial!==row)return;
   if(!replaying){TrainingCore.rememberQuestion(instrumentMode,row.reference,row.target);a.recent.push(row.target);if(a.recent.length>4)a.recent.shift();}
   saveRow(a.mode==='single'?'ap':'iv','trials',row);
-  onset=clock.when;deadline=a.limit===null?null:onset+a.limit;phase='answer';TrainingTracker.beginAnswer(deadline===null?null:Math.max(0,deadline-performance.now()));markReference();msg(tr(a.mode==='single'?(hasOutside(a.pitches,a.known)?(a.display==='buttons'?'apAnswer':'apBoardAnswer'):'answer'):(a.display==='buttons'?'rpAnswer':'rpBoard')));render();if(a.limit!==null)answerClock.start(onset,a.limit,()=>submit('timeout'));
+  onset=clock.when;deadline=a.limit===null?null:onset+a.limit;phase='answer';markReference();msg(tr(a.mode==='single'?(hasOutside(a.pitches,a.known)?(a.display==='buttons'?'apAnswer':'apBoardAnswer'):'answer'):(a.display==='buttons'?'rpAnswer':'rpBoard')));render();if(a.limit!==null)answerClock.start(onset,a.limit,()=>submit('timeout'));
  }catch(_){audioFailure(token);}
 }
 function feedbackText(row,a){const actual=a.mode==='single'?label(row.target):String(row.size)+' · '+label(row.reference)+' → '+label(row.target);const key=row.result==='timeout'?'timeout':row.correct?(row.octaveCorrect===false?'octaveWrong':'correct'):'wrong';return tr(key)+' · '+actual;}
@@ -586,7 +581,8 @@ function submit(guess,octave=null,selectedMidi=null,now=performance.now()){if(!t
  row.submittedAt=Date.now();cancelAudio();phase='done';a.total++;if(row.correct)a.correct++;a.rows.push({...row});saveRow(a.mode==='single'?'ap':'iv','trials',row);saveSession();
  // A miss (including a wrong octave or timeout) requires explicit Next.
  // Blind tests pause after every answer, so the pause cannot reveal correctness.
- a.reviewPaused=a.blind||!row.correct||row.octaveCorrect===false;
+ a.reviewPaused=!a.auto||a.blind||!row.correct||row.octaveCorrect===false;
+ if(a.reviewPaused)TrainingTracker.pause();
  let nextDelay=750;
  if(a.blind){msg(tr('recorded'));}else{msg(feedbackText(row,a),row.correct&&row.octaveCorrect!==false?'good':'bad');paintFeedback(row,a);S.markLabel(instrumentMode);TrainingCore.rememberLabel(row.target);
   // Restore the original Two Notes reinforcement: a correct answer also
@@ -602,14 +598,15 @@ function submit(guess,octave=null,selectedMidi=null,now=performance.now()){if(!t
    }else if(a.mode==='interval'){queueInstrumentNote(row.timbre,row.reference,at,.55);queueInstrumentNote(row.timbre,row.target,at+.7,.6);}else queueInstrumentNote(row.timbre,row.target,at,.7);
   }catch(_){}}
  }
- render();if(a.auto&&!a.reviewPaused){const token=generation;nextTimer=setTimeout(()=>{if(canContinue(token)&&phase==='done'&&!a.reviewPaused)newQuestion();},nextDelay);}
+ render();if(a.auto&&!a.reviewPaused)scheduleNext(a,nextDelay);
 }
+function scheduleNext(a,delayMs){const token=generation;nextTimer=setTimeout(()=>{if(!testActive||session!==a||generation!==token||phase!=='done'||a.reviewPaused)return;if(canContinue(token))newQuestion();else audioFailure(token);},delayMs);}
 function replay(){if(!testActive||session?.blind||!trial)return;
  if(phase==='answer'){if(deadline!==null&&performance.now()>deadline){submit('timeout');return;}trial.replayed++;playTrial(true);}
  else if(phase==='error'){playTrial(false);}
- else if(phase==='done'){cancelAudio();clearPreviewMark();const token=generation;try{const at=audioContext.currentTime+.04;if(session.mode==='interval'){queueInstrumentNote(trial.timbre,trial.reference,at,.6);queueInstrumentNote(trial.timbre,trial.target,at+.8);}else queueInstrumentNote(trial.timbre,trial.target,at);S.markLabel(instrumentMode);TrainingCore.rememberLabel(trial.target);if(session.auto&&!session.reviewPaused)nextTimer=setTimeout(()=>{if(canContinue(token)&&phase==='done'&&!session.reviewPaused)newQuestion();},session.mode==='interval'?1800:1100);}catch(_){msg(tr('audioError'),'bad');}}
+ else if(phase==='done'){cancelAudio();clearPreviewMark();try{const at=audioContext.currentTime+.04;if(session.mode==='interval'){queueInstrumentNote(trial.timbre,trial.reference,at,.6);queueInstrumentNote(trial.timbre,trial.target,at+.8);}else queueInstrumentNote(trial.timbre,trial.target,at);S.markLabel(instrumentMode);TrainingCore.rememberLabel(trial.target);if(session.auto&&!session.reviewPaused)scheduleNext(session,session.mode==='interval'?1800:1100);}catch(_){pauseReview();msg(tr('audioError'),'bad');}}
 }
-function stop(interrupted=false){if(!testActive)return;cancelAudio();releaseAllKeys();if(trial&&phase==='answer'){trial.result='interrupted';trial.submittedAt=Date.now();saveRow(session.mode==='single'?'ap':'iv','trials',trial);}saveSession(!interrupted,interrupted);TrainingTracker.pause();const done=session;testActive=false;phase='idle';session=null;trial=null;summarySession=done;clearFeedback();for(const key of ['apNameKeys','apOctaveKeys','intervalAnswers'])$(key).replaceChildren();render();if(done.total){Musik.write(summaryKey,{id:done.id,mode:done.mode});showSummary(done);}status(interrupted?'interrupted':'ready');if($('statistics').open)refreshHistory();}
+function stop(interrupted=false){if(!testActive)return;TrainingTracker.pause();cancelAudio();releaseAllKeys();if(trial&&phase==='answer'){trial.result='interrupted';trial.submittedAt=Date.now();saveRow(session.mode==='single'?'ap':'iv','trials',trial);}saveSession(!interrupted,interrupted);const done=session;testActive=false;phase='idle';session=null;trial=null;summarySession=done;clearFeedback();for(const key of ['apNameKeys','apOctaveKeys','intervalAnswers'])$(key).replaceChildren();render();if(done.total){Musik.write(summaryKey,{id:done.id,mode:done.mode});showSummary(done);}status(interrupted?'interrupted':'ready');if($('statistics').open)refreshHistory();}
 function percent(n,d){return d?`${n}/${d} (${Math.round(100*n/d)}%)`:'—';}
 function line(parent,text){const p=document.createElement('p');p.textContent=text;parent.append(p);}
 function scoreLines(parent,rows,isAP){const attempts=rows.filter(r=>['answered','timeout','relative','assisted'].includes(r.result));if(!attempts.length){line(parent,tr('noHistory'));return;}

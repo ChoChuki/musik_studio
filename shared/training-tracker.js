@@ -1,11 +1,16 @@
-/* One clock for the three trainers. The metronome only displays the totals. */
+/* One clock for the three trainers. The metronome only displays today's time. */
 (() => {
     'use strict';
     const $ = id => document.getElementById(id);
-    const store = MusikTimeStore, GOAL = 3600000, IDLE = 15000, CHUNK = 60000;
+    const store = MusikTimeStore, GOAL = 3600000, CHUNK = 60000;
     const configKey = 'musik-suite-time-sync-v1', reminder = 'musik-training-60-minute-reminder-day';
     const old = Musik.read(configKey) || Musik.read('musik-training-tracker-v1',{}) || {};
-    let config = {endpoint:old.endpoint||'',key:old.key||'',remote:old.remote||null,days:old.days||{}};
+    function todayConfig(value) {
+        const remote=value.remote, date=store.dayName(Date.now());
+        return {endpoint:value.endpoint||'',key:value.key||'',remote:remote?.date===date?{date,ms:remote.ms}:null};
+    }
+    let config = todayConfig(old);
+    Musik.write(configKey,config);
     let active = null, until = 0, pushBusy = false, pollBusy = false, goalTimer;
     let noticeDay, announced, language = Musik.language;
     const keyPattern = /^[a-f0-9]{32}$/i;
@@ -54,37 +59,22 @@
         until=start+(Number.isFinite(duration)?Math.round(duration):Infinity);
         active={id:id(),start,end:start};
     }
-    function beginAnswer(remainingMs = null) {
-        // Retain Ear Trainer's idle guard for a single unanswered question.
-        beginPractice(remainingMs===null ? IDLE : Math.min(IDLE,remainingMs));
-    }
+    // Ear Trainer owns the practice lifecycle, not its audio/answer timers.
+    function resumePractice() { if (!active) beginPractice(); }
     function tick() {
+        store.rollover();
+        if (config.remote && config.remote.date !== store.dayName(Date.now())) { config.remote=null;saveConfig(); }
         if (active) {
             if (!foreground() || Date.now()>=until) pause();
             else advance(Date.now(),true);
         }
         render();
     }
-    function keepRemoteDays(){
-        const remote=config.remote;
-        if(!config.endpoint||!remote)return;
-        config.days ||= {};
-        for(const row of [...(remote.history||[]),{date:remote.date,training_ms:remote.ms}]){
-            if(/^\d{4}-\d{2}-\d{2}$/.test(row.date)&&Number.isFinite(row.training_ms))
-                config.days[row.date]=Math.max(config.days[row.date]||0,row.training_ms);
-        }
-    }
-    keepRemoteDays();
     function summary() {
         const date=store.dayName(Date.now()), localMs=store.day(date);
         const remote=config.endpoint && config.remote;
         const remoteMs=remote?.date===date ? Number(remote.ms)||0 : 0;
-        // The total is the local interval union. For known remote dates, only
-        // add the part of that day's reported total above the local amount.
-        let totalMs=store.total;
-        if(config.endpoint)for (const [day,ms] of Object.entries(config.days||{}))
-            totalMs+=Math.max(0,ms-store.day(day));
-        return {date,localMs,ms:Math.max(localMs,remoteMs),totalMs,remoteMs,synced:remote?.date===date,pending:store.pending};
+        return {date,localMs,ms:Math.max(localMs,remoteMs),remoteMs,synced:remote?.date===date,pending:store.pending};
     }
     function format(ms) {
         const s=Math.floor(ms/1000), hours=Math.floor(s/3600);
@@ -92,7 +82,7 @@
     }
     function render() {
         const s=summary();
-        $('musik-today').textContent=format(s.ms); $('musik-total').textContent=format(s.totalMs);
+        $('musik-today').textContent=format(s.ms);
         clearTimeout(goalTimer);
         if (active && s.ms<GOAL && GOAL-s.ms<=1200) goalTimer=setTimeout(tick,Math.max(1,GOAL-s.ms));
         if (noticeDay!==s.date) $('dailyGoalNotice').hidden=true;
@@ -113,22 +103,13 @@
         $('trackerStatus').textContent=t(7)+' '+minutes+'/60 '+t(8)+' · '+t(s.synced?6:5);
         $('trackerSync').textContent=config.endpoint && s.pending ? t(9)+' '+s.pending : '';
     }
-    function renderHistory() {
-        if (!$('trackerHistory')) return;
-        const entries=config.remote?.history||[];
-        $('trackerHistory').replaceChildren();
-        function line(text){const p=document.createElement('p');p.textContent=text;$('trackerHistory').append(p);}
-        if(entries.length) line(t(15)+' · '+Math.round(config.remote.overdue_minutes||0)+' '+t(8));
-        for(const row of entries.slice(-7).reverse())
-            line(row.date+' · '+(row.training_ms/60000).toFixed(1)+'/60 · '+(row.exempt?t(16):Math.max(0,Math.round(row.overdue_minutes))+' '+t(8)));
-    }
     function setLanguage(locale) {
         language=LANGUAGE_TEXT[locale]?locale:'en';
         ['trackerSettingTitle','trackerEndpointLabel','trackerKeyLabel','trackerSave','trackerCopy'].forEach((key,i)=>{
             if($(key)) $(key).textContent=t(i);
         });
         if($('trackerConfigMessage')) $('trackerConfigMessage').textContent=config.endpoint?t(6):t(10);
-        render(); renderHistory();
+        render();
     }
     function saveConfig() { Musik.write(configKey,config); }
     function setConfig(){
@@ -137,8 +118,8 @@
             $('trackerConfigMessage').textContent=t(14);return;
         }
         const same=endpoint===config.endpoint&&key===config.key;
-        config={endpoint,key,remote:same?config.remote:null,days:same?config.days:{}};saveConfig();$('trackerConfigMessage').textContent=t(endpoint?12:13);
-        renderHistory();render();sync();
+        config={endpoint,key,remote:same?config.remote:null};saveConfig();$('trackerConfigMessage').textContent=t(endpoint?12:13);
+        render();sync();
     }
     async function flush(){
         if(!config.endpoint||!keyPattern.test(config.key)||pushBusy)return;
@@ -162,8 +143,9 @@
             if(!response.ok)return;
             const info=await response.json();
             if(endpoint!==config.endpoint||key!==config.key)return;
-            config.remote={date,ms:info.today_ms||0,overdue_minutes:info.historical_overdue_minutes||0,history:info.history||[]};
-            keepRemoteDays();saveConfig();renderHistory();render();
+            if(date!==store.dayName(Date.now()))return;
+            config.remote={date,ms:info.today_ms||0};
+            saveConfig();render();
         }catch(_){}finally{pollBusy=false;}
     }
     async function sync(){if(config.endpoint && !document.hidden){await flush();await poll();}}
@@ -177,12 +159,12 @@
         $('trackerCopy').onclick=async()=>{try{await navigator.clipboard.writeText(config.key);$('trackerConfigMessage').textContent=t(11);}catch(_){$('trackerKey').select();}};
     }
     window.addEventListener('storage',e=>{
-        if(e.key===configKey && e.newValue){try{config=JSON.parse(e.newValue);renderHistory();render();}catch(_){}}
+        if(e.key===configKey && e.newValue){try{config=todayConfig(JSON.parse(e.newValue));render();}catch(_){}}
     });
     window.addEventListener('blur',pause);window.addEventListener('pagehide',pause);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else{render();sync();}});
     window.addEventListener('focus',render);
-    window.TrainingTracker={beginPractice,beginAnswer,pause,summary,setLanguage,ready:store.ready};
+    window.TrainingTracker={beginPractice,resumePractice,pause,summary,setLanguage,ready:store.ready};
     setLanguage(Musik.language);
     store.ready.then(()=>{render();sync();});
     setInterval(tick,1000);setInterval(sync,15000);

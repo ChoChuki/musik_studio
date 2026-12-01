@@ -3,15 +3,15 @@
   const $ = id => document.getElementById(id);
   const languages = {'zh-CN':'简体中文','zh-TW':'繁體中文',en:'English',de:'Deutsch',nl:'Nederlands',fr:'Français',it:'Italiano',ja:'日本語',el:'Ελληνικά'};
   const copy = {
-    'zh-CN':['切换应用','语言','今日训练','累计训练','节拍器','音感训练','节奏训练','读谱练习','无法打开应用，请重新加载页面。','练习时间无法保存到此设备。'],
-    'zh-TW':['切換應用程式','語言','今日練習','累計練習','節拍器','音感訓練','節奏訓練','讀譜練習','無法開啟應用程式，請重新載入頁面。','無法將練習時間儲存到此裝置。'],
-    en:['Switch app','Language','Practice today','Total practice','Metronome','Ear Trainer','Rhythm Trainer','Sight Reading','Could not open the app. Reload this page.','Practice time could not be saved on this device.'],
-    de:['Anwendung wechseln','Sprache','Heute geübt','Übungszeit gesamt','Metronom','Gehörbildung','Rhythmustraining','Notenlesen','Die Anwendung konnte nicht geöffnet werden. Bitte lade die Seite neu.','Die Übungszeit konnte auf diesem Gerät nicht gespeichert werden.'],
-    nl:['Oefening kiezen','Taal','Vandaag geoefend','Totaal geoefend','Metronoom','Gehoortraining','Ritmetrainer','Noten lezen','De toepassing kon niet worden geopend. Laad de pagina opnieuw.','De oefentijd kon niet op dit apparaat worden opgeslagen.'],
-    fr:['Changer d’application','Langue','Pratique du jour','Pratique cumulée','Métronome','Éducation de l’oreille','Entraînement rythmique','Lecture de notes','Impossible d’ouvrir l’application. Rechargez cette page.','Impossible d’enregistrer le temps de pratique sur cet appareil.'],
-    it:['Cambia applicazione','Lingua','Pratica di oggi','Pratica totale','Metronomo','Allenamento uditivo','Allenamento ritmico','Lettura delle note','Impossibile aprire l’applicazione. Ricarica la pagina.','Impossibile salvare il tempo di pratica su questo dispositivo.'],
-    ja:['アプリを切り替え','言語','今日の練習','累計練習','メトロノーム','音感トレーニング','リズム練習','読譜練習','アプリを開けません。ページを再読み込みしてください。','この端末に練習時間を保存できませんでした。'],
-    el:['Επιλογή εφαρμογής','Γλώσσα','Εξάσκηση σήμερα','Συνολική εξάσκηση','Μετρονόμος','Ακουστική εξάσκηση','Ρυθμική εξάσκηση','Ανάγνωση νοτών','Η εφαρμογή δεν άνοιξε. Φορτώστε ξανά τη σελίδα.','Δεν αποθηκεύτηκε ο χρόνος εξάσκησης σε αυτή τη συσκευή.']
+    'zh-CN':['切换应用','语言','今日训练','节拍器','音感训练','节奏训练','读谱练习','无法打开应用，请重新加载页面。','练习时间无法保存到此设备。'],
+    'zh-TW':['切換應用程式','語言','今日練習','節拍器','音感訓練','節奏訓練','讀譜練習','無法開啟應用程式，請重新載入頁面。','無法將練習時間儲存到此裝置。'],
+    en:['Switch app','Language','Practice today','Metronome','Ear Trainer','Rhythm Trainer','Sight Reading','Could not open the app. Reload this page.','Practice time could not be saved on this device.'],
+    de:['Anwendung wechseln','Sprache','Heute geübt','Metronom','Gehörbildung','Rhythmustraining','Notenlesen','Die Anwendung konnte nicht geöffnet werden. Bitte lade die Seite neu.','Die Übungszeit konnte auf diesem Gerät nicht gespeichert werden.'],
+    nl:['Oefening kiezen','Taal','Vandaag geoefend','Metronoom','Gehoortraining','Ritmetrainer','Noten lezen','De toepassing kon niet worden geopend. Laad de pagina opnieuw.','De oefentijd kon niet op dit apparaat worden opgeslagen.'],
+    fr:['Changer d’application','Langue','Pratique du jour','Métronome','Éducation de l’oreille','Entraînement rythmique','Lecture de notes','Impossible d’ouvrir l’application. Rechargez cette page.','Impossible d’enregistrer le temps de pratique sur cet appareil.'],
+    it:['Cambia applicazione','Lingua','Pratica di oggi','Metronomo','Allenamento uditivo','Allenamento ritmico','Lettura delle note','Impossibile aprire l’applicazione. Ricarica la pagina.','Impossibile salvare il tempo di pratica su questo dispositivo.'],
+    ja:['アプリを切り替え','言語','今日の練習','メトロノーム','音感トレーニング','リズム練習','読譜練習','アプリを開けません。ページを再読み込みしてください。','この端末に練習時間を保存できませんでした。'],
+    el:['Επιλογή εφαρμογής','Γλώσσα','Εξάσκηση σήμερα','Μετρονόμος','Ακουστική εξάσκηση','Ρυθμική εξάσκηση','Ανάγνωση νοτών','Η εφαρμογή δεν άνοιξε. Φορτώστε ξανά τη σελίδα.','Δεν αποθηκεύτηκε ο χρόνος εξάσκησης σε αυτή τη συσκευή.']
   };
   const apps = ['metronome','ear','rhythm','notes'];
   const scripts = {
@@ -53,9 +53,9 @@
     if (!Object.hasOwn(languages, lang)) return;
     locale = lang; document.documentElement.lang = lang;
     const labels = copy[lang];
-    for (const [i, key] of ['app','language','today','total'].entries()) $('musik-' + key + '-label').textContent = labels[i];
-    for (const [i, option] of [...appSelect.options].entries()) option.textContent = labels[4+i];
-    document.title = labels[4+apps.indexOf(app)] + ' · Musik';
+    for (const [i, key] of ['app','language','today'].entries()) $('musik-' + key + '-label').textContent = labels[i];
+    for (const [i, option] of [...appSelect.options].entries()) option.textContent = labels[3+i];
+    document.title = labels[3+apps.indexOf(app)] + ' · Musik';
     appSelect.value = app; langSelect.value = lang;
     window.TrainingTracker?.setLanguage(lang);
     for (const handler of languageHandlers) handler(lang);
@@ -95,9 +95,9 @@
       el.async = false; el.onload = resolve; el.onerror = reject; document.head.append(el);
     });
   }
-  window.Musik = {app, read, write, get language(){return locale;}, get name(){return copy[locale][4+apps.indexOf(app)];},
+  window.Musik = {app, read, write, get language(){return locale;}, get name(){return copy[locale][3+apps.indexOf(app)];},
     onLanguage:fn=>languageHandlers.push(fn), beforeLeave:fn=>leaveHandlers.push(fn),
-    restart:()=>openApp(app,true), timeStorageError:()=>showError(9)};
+    restart:()=>openApp(app,true), timeStorageError:()=>showError(8)};
   appSelect.addEventListener('change', () => openApp(appSelect.value));
   langSelect.addEventListener('change', () => { write(localeKey,langSelect.value); translate(langSelect.value); });
   window.addEventListener('storage', e => { if (e.key === localeKey) translate(read(localeKey,locale)); });
@@ -131,7 +131,7 @@
     await Promise.all(['shared/time-store','shared/training-tracker',...scripts[app]].map(loadScript));
     restoreScreen(); document.body.dataset.ready = app;
   }
-  start().catch(() => showError(8));
+  start().catch(() => showError(7));
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol))
     navigator.serviceWorker.register('./sw.js').catch(() => {});
 })();

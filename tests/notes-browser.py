@@ -28,7 +28,7 @@ with sync_playwright() as p:
  page=open_page({'note-studio-settings-v1':json.dumps({'soundEnabled':False}),'musik-suite-language-v1':json.dumps('en')})
  assert page.locator('#note-start').is_visible() and not page.locator('#score').is_visible()
  assert page.locator('#note-answer-limit').input_value()=='1.3'
- def total():return page.evaluate('TrainingTracker.summary().totalMs')
+ def total():return page.evaluate('TrainingTracker.summary().ms')
  def history():return page.evaluate('JSON.parse(localStorage.getItem("note-studio-history-v1")||"[]")')
  t0=total();page.wait_for_timeout(1200);assert total()==t0,('idle',total(),t0)
  page.locator('#note-answer-limit').fill('0.4');page.locator('#note-start').click();assert page.locator('#score').is_visible();assert page.locator('#note-answer-timer').is_visible()

@@ -46,7 +46,7 @@ test('both trainers use the original WebAudioFont player and both original sampl
   }
 });
 
-test('shared clock excludes waiting and background, clips at deadlines, splits at Tokyo midnight and merges overlaps',async()=>{
+test('shared clock excludes background, clips timed drills, retains only today and allows unlimited pitch practice',async()=>{
   const disk=new Map(),events={},elements=new Map();
   const storage={get length(){return disk.size;},key:i=>[...disk.keys()][i]??null,getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v),removeItem:k=>disk.delete(k)};
   const midnight=Date.parse('2026-11-30T00:00:00+09:00');let now=midnight-3000;
@@ -60,14 +60,17 @@ test('shared clock excludes waiting and background, clips at deadlines, splits a
     setInterval(){},clearTimeout(){},setTimeout(){},addEventListener:(k,fn)=>{events[k]=fn;}});
   ctx.window=ctx;vm.runInContext(source('shared/time-store.js'),ctx);vm.runInContext(source('shared/training-tracker.js'),ctx);
   const clock=ctx.TrainingTracker;await clock.ready;
-  clock.beginPractice();now+=500;clock.pause();assert.equal(clock.summary().totalMs,0);
-  app.app='rhythm';clock.beginPractice(1500,1000);now+=300;clock.pause();assert.equal(clock.summary().totalMs,0);
-  clock.beginPractice(1500,200);now+=1800;clock.pause();assert.equal(clock.summary().totalMs,1500);
+  clock.beginPractice();now+=500;clock.pause();assert.equal(clock.summary().ms,0);
+  app.app='rhythm';clock.beginPractice(1500,1000);now+=300;clock.pause();assert.equal(clock.summary().ms,0);
+  clock.beginPractice(1500,200);now+=1800;clock.pause();assert.equal(clock.summary().ms,1500);
   app.app='notes';clock.beginPractice();now=midnight+500;doc.hidden=true;events.visibilitychange();
-  const after=clock.summary();assert.equal(after.localMs,500);assert.equal(after.totalMs,2400);
-  now+=60000;assert.equal(clock.summary().totalMs,after.totalMs);
-  doc.hidden=false;app.app='ear';clock.beginAnswer(1200);now+=2100;clock.pause();assert.equal(clock.summary().localMs,1700);
-  const end=now;ctx.MusikTimeStore.snapshot({id:'overlap',start:end-2000,end:end-1000});assert.equal(clock.summary().localMs,1700);
+  const after=clock.summary();assert.equal(after.localMs,500);assert.equal(ctx.MusikTimeStore.day('2026-11-29'),0);assert.equal(after.ms,500);
+  now+=60000;assert.equal(clock.summary().ms,after.ms);
+  doc.hidden=false;app.app='ear';clock.resumePractice();now+=16000;clock.resumePractice();now+=2100;clock.pause();assert.equal(clock.summary().localMs,18600);
+  const end=now;ctx.MusikTimeStore.snapshot({id:'overlap',start:end-2000,end:end-1000});assert.equal(clock.summary().localMs,18600);
+  assert.equal('totalMs' in clock.summary(),false);
+  assert.ok([...disk].filter(([k])=>k.startsWith('musik-time-window-v2:')).every(([,v])=>JSON.parse(v).start>=midnight));
+  now+=86400000;assert.equal(clock.summary().ms,0);assert.equal([...disk.keys()].filter(k=>k.startsWith('musik-time-window-v2:')).length,0);
 });
 
 test('offline navigation and both instrument banks survive loss of network at a subdirectory URL',async()=>{
@@ -85,4 +88,37 @@ test('offline navigation and both instrument banks survive loss of network at a 
     let response;hooks.fetch({request:{url:scope+file,mode:file===''||file.startsWith('index')?'navigate':'cors',method:'GET'},respondWith:p=>response=p});
     assert.ok((await response)?.length,file);
   }
+});
+
+test('pitch state transitions keep practice running until an actual review pause',async()=>{
+  // Execute the actual Ear Trainer lifecycle functions, substituting only audio,
+  // rendering, persistence and the shared clock so transitions can be deterministic.
+  const js=source('ear/app.js');
+  const chunk=(start,end)=>js.slice(js.indexOf(start),js.indexOf(end));
+  let active=false, starts=0, pauses=0, timer=null;
+  const tracker={resumePractice(){if(!active){active=true;starts++;}},pause(){if(active){active=false;pauses++;}}};
+  const ctx=vm.createContext({instrumentMode:'violin',TrainingTracker:tracker,performance:{now:()=>100},Date,Math,
+    setTimeout(fn){timer=fn;return 1;},clearTimeout(){timer=null;},
+    audioContext:{currentTime:0,state:'running'},APFocusModel:{outputClock:()=>({when:1000})},PLAY_DURATION:.7,
+    queueInstrumentNote:()=>({when:0}),TrainingCore:{rememberLabel(){}},S:{markLabel(){}},
+    msg(){},tr:k=>k,feedbackText:()=>'',paintFeedback(){},saveRow(){},saveSession(){},render(){},
+    U:{gradeAP:(target,guess,octave)=>({correct:target===guess,octaveCorrect:octave===4})},
+    reviewAllowed:()=>true,canContinue:()=>true,newQuestion(){tracker.resumePractice();},clearPreviewMark(){}});
+  vm.runInContext(`let testActive=true,phase='answer',session,trial,generation=0,nextTimer=null,deadline=null,onset=0,pickName=null,pickNameAt=null;
+    function cancelAudio(){generation++;clearTimeout(nextTimer);nextTimer=null;}
+    function setup(auto=true,blind=false){phase='answer';session={mode:'interval',auto,blind,total:0,correct:0,rows:[],known:[]};trial={size:5,target:64,reference:59,correct:false,octaveCorrect:null,timbre:'violin'};TrainingTracker.resumePractice();}`,ctx);
+  vm.runInContext(chunk('function pauseReview(){','async function previewNotes(')+chunk('function submit(','function stop('),ctx);
+  vm.runInContext('setup();submit(5);',ctx);assert.equal(active,true);assert.ok(timer);assert.equal(pauses,0);
+  timer();assert.equal(active,true);assert.equal(starts,1);
+  vm.runInContext('setup();submit(4);',ctx);assert.equal(active,false);assert.equal(timer,null);
+  vm.runInContext('replay();',ctx);assert.equal(active,false);
+  vm.runInContext('newQuestion();',ctx);assert.equal(active,true);
+  vm.runInContext('setup(false);submit(5);',ctx);assert.equal(active,false);assert.equal(timer,null);
+  vm.runInContext('setup(true,true);submit(5);',ctx);assert.equal(active,false);
+  vm.runInContext('setup();submit("timeout");',ctx);assert.equal(active,false);
+  vm.runInContext('setup();submit(5);pauseReview();',ctx);assert.equal(active,false);assert.equal(timer,null);
+  assert.doesNotMatch(chunk('function cancelAudio(){','function renderHeldNotes('),/TrainingTracker\.pause/);
+  assert.match(chunk('async function start(){','function newQuestion('),/TrainingTracker\.resumePractice\(\)/);
+  assert.match(chunk('async function playTrial(','function feedbackText('),/TrainingTracker\.resumePractice\(\)/);
+  assert.doesNotMatch(chunk('async function playTrial(','function feedbackText('),/TrainingTracker\.beginAnswer|TrainingTracker\.beginPractice/);
 });
